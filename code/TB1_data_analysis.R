@@ -6,7 +6,7 @@ library(lubridate)
 # ---------------------------------------------------------------
 
 # Lectura de datos
-hotel_data <- read_csv("./hotel_bookings.csv")
+hotel_data <- read_csv(".hotel_bookings_raw.csv")
 
 
 # ---------------------------------------------------------------
@@ -98,6 +98,15 @@ hotel_data <- hotel_data %>%
   mutate(across(where(is.numeric),
                 ~ replace_na(.x, median(.x, na.rm = TRUE))))
 
+#Buscamos valores NULL o Undefined
+sapply(hotel_data, function(col) sum(col %in% c("Undefined","NULL"), na.rm = TRUE)) %>%
+.[. > 0] %>%
+  {cat(sprintf("%-25s | %s\n", names(.), .))}
+
+#revisamos si hay valores Na
+colSums(is.na(hotel_data))[colSums(is.na(hotel_data)) > 0]
+
+
 # Notamos que segun la informacion los valores undefined de la columna meal
 # es lo mismo que el valor SC
 hotel_data <- hotel_data %>% 
@@ -106,6 +115,28 @@ hotel_data <- hotel_data %>%
     meal = as.factor(meal)
   )
 
+levels(hotel_data$country)
+levels(hotel_data$agent)
+levels(hotel_data$company)
+hotel_data %>% filter(country == "NULL")
+
+#Segun la informacion del dataset los valores NULL  en agent y company representan que el ususario lo hizo por si mismo yq ue
+#deben ser considerados NotApplicable
+hotel_data$agent <- ifelse(hotel_data$agent == "NULL","NotApplicable",hotel_data$agent)
+hotel_data$company <- ifelse(hotel_data$company == "NULL","NotApplicable",hotel_data$company)
+hotel_data$agent <- as.factor(hotel_data$agent)
+hotel_data$company <- as.factor(hotel_data$company)
+
+#Los valores categoricos de market_segment,distribution_channel y country se decidio eliminarlso al ser una pequeña cantidad de datos
+hotel_data <- hotel_data %>% filter(market_segment != "Undefined")
+hotel_data <- hotel_data %>% filter(distribution_channel != "Undefined")
+hotel_data <- hotel_data %>% filter(country != "NULL")
+
+#Buscamos valores NULL o Undefined
+sapply(hotel_data, function(col) sum(col %in% c("Undefined","NULL"), na.rm = TRUE)) %>%
+  .[. > 0] %>%
+  {cat(sprintf("%-25s | %s\n", names(.), .))}
+#Como se puede observar ya no hay
 
 # ----Detectar Outliers----
 
@@ -125,7 +156,7 @@ hotel_data %>%
   summarise(across(where(is.numeric), is_outlier)) %>% 
   pivot_longer(everything(), names_to = "Variable", values_to = "Cantidad")
 
-ssS# ----Tratamiento de Outliers----
+# ----Tratamiento de Outliers----
 
 cap_iqr <- function(x) {
   if (!is.numeric(x)) return(x)
